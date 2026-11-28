@@ -1,0 +1,13 @@
+(() => {
+const c=window.ZENTRAX_CONFIG||{}, ready=c.SUPABASE_URL?.startsWith("https://")&&c.SUPABASE_ANON_KEY&&!c.SUPABASE_ANON_KEY.startsWith("COLE_");
+const db=ready?supabase.createClient(c.SUPABASE_URL,c.SUPABASE_ANON_KEY):null,$=id=>document.getElementById(id);
+let rows=[],filter="Todos";
+$("year").textContent=new Date().getFullYear();
+if(c.DISCORD_URL?.startsWith("https://"))$("discord").href=c.DISCORD_URL;else $("discord").addEventListener("click",e=>{e.preventDefault();alert("Convite do Discord ainda não configurado.")});
+const esc=s=>String(s??"").replace(/[&<>"']/g,x=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[x]));
+function render(){let q=$("search").value.toLowerCase();let a=rows.filter(x=>(filter==="Todos"||x.category===filter||x.platform===filter||((filter==="Android"||filter==="Windows")&&x.platform==="Android + Windows"))&&(`${x.title} ${x.description} ${x.category} ${x.platform}`).toLowerCase().includes(q));$("total").textContent=rows.length;$("cards").innerHTML=a.length?a.map(x=>`<article class="card"><div class="tags"><span class="tag">${esc(x.category)}</span><span class="tag">${esc(x.platform)}</span></div><h3>${esc(x.title)}</h3><p>${esc(x.description)}</p><div class="card-actions">${x.code_text?`<button data-copy="${x.id}">COPIAR CÓDIGO</button>`:""}${x.file_url?`<a class="primary" href="${esc(x.file_url)}" target="_blank" rel="noopener">BAIXAR ARQUIVO</a>`:""}${x.external_url?`<a class="primary" href="${esc(x.external_url)}" target="_blank" rel="noopener">ABRIR LINK</a>`:""}</div></article>`).join(""):'<div class="empty">Nenhum recurso encontrado.</div>';document.querySelectorAll("[data-copy]").forEach(b=>b.onclick=async()=>{let x=rows.find(v=>String(v.id)===b.dataset.copy);try{await navigator.clipboard.writeText(x.code_text);b.textContent="COPIADO!"}catch{alert("Não foi possível copiar neste navegador.")}})}
+async function load(){if(!db){$("cards").innerHTML='<div class="empty">Conecte o projeto ao Supabase seguindo o README para carregar a biblioteca.</div>';return}const {data,error}=await db.from("resources").select("id,title,description,category,platform,file_url,external_url,code_text").eq("published",true).order("created_at",{ascending:false});if(error){$("cards").innerHTML='<div class="empty">Falha ao carregar. Confira as configurações do Supabase.</div>';return}rows=data||[];render()}
+document.querySelectorAll(".filters button").forEach(b=>b.onclick=()=>{document.querySelector(".filters .active")?.classList.remove("active");b.classList.add("active");filter=b.dataset.filter;render()});$("search").oninput=render;
+load();
+if(db)db.channel("public-resource-updates").on("postgres_changes",{event:"*",schema:"public",table:"resources"},load).subscribe();
+})();
